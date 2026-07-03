@@ -12,16 +12,19 @@ enum Role {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  name      String
-  email     String   @unique
-  password  String
-  phone     String?
-  role      Role     @default(STUDENT)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String   @id @default(cuid())
+  name           String
+  email          String   @unique
+  password       String
+  phone          String?
+  role           Role     @default(STUDENT)
+  profilePicture String?
+  bio            String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   enrollments Enrollment[]
+  submissions Submission[]
 
   @@map("users")
 }
@@ -51,7 +54,7 @@ model Enrollment {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, courseId]) // ek studentkta ek course ekak 2 paratha enroll wenna denne na
+  @@unique([userId, courseId])
   @@map("enrollments")
 }
 
@@ -68,7 +71,7 @@ model Week {
   quizzes     Quiz[]
   recordings  Recording[]
 
-  @@unique([courseId, weekNumber]) // ek course ekkata ek week number ekak witharai
+  @@unique([courseId, weekNumber])
   @@map("weeks")
 }
 
@@ -82,7 +85,8 @@ model Assignment {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  week Week @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  week        Week         @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  submissions Submission[]
 
   @@map("assignments")
 }
@@ -111,4 +115,18 @@ model Recording {
   week Week @relation(fields: [weekId], references: [id], onDelete: Cascade)
 
   @@map("recordings")
+}
+
+model Submission {
+  id           String   @id @default(cuid())
+  assignmentId String
+  userId       String
+  fileUrl      String
+  submittedAt  DateTime @default(now())
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, userId])
+  @@map("submissions")
 }

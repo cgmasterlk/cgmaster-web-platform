@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -8,6 +8,8 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -26,9 +28,22 @@ export default function LoginPage() {
       setError("ඊමේල් හෝ මුරපදය වැරදියි!");
       setLoading(false);
     } else {
+      router.refresh();
       router.push("/dashboard");
     }
   }
+
+  useEffect(() => {
+    // Clear any values and disable readonly after mount to avoid browser autofill
+    // Hidden inputs above the form will capture autofill from the browser.
+    setEmail("");
+    setPassword("");
+    const t = setTimeout(() => {
+      if (emailRef.current) emailRef.current.readOnly = false;
+      if (passwordRef.current) passwordRef.current.readOnly = false;
+    }, 50);
+    return () => clearTimeout(t);
+  }, []);
 
   return (
     <div
@@ -69,15 +84,22 @@ export default function LoginPage() {
           </div>
         )}
 
-        <form onSubmit={handleLogin} className="space-y-5">
+        <form onSubmit={handleLogin} className="space-y-5" autoComplete="off">
+          {/* Hidden fields to capture browser autofill and keep visible fields empty */}
+          <input type="text" name="fake-username" autoComplete="username" tabIndex={-1} aria-hidden style={{position: 'absolute', left: '-9999px', top: 'auto', width: '1px', height: '1px', overflow: 'hidden'}} />
+          <input type="password" name="fake-password" autoComplete="current-password" tabIndex={-1} aria-hidden style={{position: 'absolute', left: '-9999px', top: 'auto', width: '1px', height: '1px', overflow: 'hidden'}} />
           <div>
             <label className="block text-sm font-semibold text-white/80 mb-2">ඊමේල්</label>
             <input
               type="email"
+              name="email_input"
               value={email}
+              ref={emailRef}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="ඔබේ ඊමේල් ලිපිනය"
               required
+              autoComplete="off"
+              readOnly
               style={{
                 background: "rgba(255,255,255,0.08)",
                 border: "1.5px solid rgba(167,139,250,0.35)",
@@ -92,10 +114,14 @@ export default function LoginPage() {
             <label className="block text-sm font-semibold text-white/80 mb-2">මුරපදය</label>
             <input
               type="password"
+              name="password_input"
               value={password}
+              ref={passwordRef}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="ඔබේ මුරපදය"
               required
+              autoComplete="new-password"
+              readOnly
               style={{
                 background: "rgba(255,255,255,0.08)",
                 border: "1.5px solid rgba(167,139,250,0.35)",
