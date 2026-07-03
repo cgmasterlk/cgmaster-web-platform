@@ -14,12 +14,18 @@ type Student = {
 
 export default function AdminStudentsPage() {
   const [students, setStudents] = useState<Student[]>([]);
+  const [courses, setCourses] = useState<{ id: string; title: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
   const [newStudent, setNewStudent] = useState({ name: "", email: "", password: "", phone: "" });
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [assignStudent, setAssignStudent] = useState<Student | null>(null);
+  const [assignCourseId, setAssignCourseId] = useState("");
+  const [assigningCourse, setAssigningCourse] = useState(false);
+  const [assignError, setAssignError] = useState("");
 
   useEffect(() => {
     fetchStudents();
@@ -28,9 +34,30 @@ export default function AdminStudentsPage() {
   async function fetchStudents() {
     setLoading(true);
     const res = await fetch("/api/admin/students");
-    const data = await res.json();
-    setStudents(data);
+    if (res.status === 401) {
+      // Not authenticated - redirect to login
+      window.location.replace("/login");
+      return;
+    }
+    const data = await res.json().catch(() => null);
+    if (Array.isArray(data)) {
+      setStudents(data);
+    } else {
+      // Unexpected response, clear list and log for debugging
+      console.error("Unexpected /api/admin/students response:", data);
+      setStudents([]);
+    }
     setLoading(false);
+  }
+
+  async function fetchCourses() {
+    const res = await fetch("/api/admin/courses");
+    if (res.status === 401) {
+      window.location.replace("/login");
+      return;
+    }
+    const data = await res.json().catch(() => null);
+    if (Array.isArray(data)) setCourses(data);
   }
 
   async function handleAddStudent(e: React.FormEvent) {
@@ -57,6 +84,42 @@ export default function AdminStudentsPage() {
     if (!confirm(`"${name}" ඉවත් කරන්නද?`)) return;
     await fetch(`/api/admin/students/${id}`, { method: "DELETE" });
     fetchStudents();
+  }
+
+  async function handleOpenAssignModal(student: Student) {
+    setAssignStudent(student);
+    setAssignCourseId("");
+    setAssignError("");
+    setShowAssignModal(true);
+    if (!courses.length) {
+      await fetchCourses();
+    }
+  }
+
+  async function handleAssignCourse(e: React.FormEvent) {
+    e.preventDefault();
+    if (!assignStudent || !assignCourseId) return;
+
+    setAssigningCourse(true);
+    setAssignError("");
+
+    const res = await fetch(`/api/admin/students/${assignStudent.id}/courses`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ courseId: assignCourseId }),
+    });
+
+    if (res.ok) {
+      setShowAssignModal(false);
+      setAssignStudent(null);
+      setAssignCourseId("");
+      fetchStudents();
+    } else {
+      const data = await res.json();
+      setAssignError(data.error || "Error occurred");
+    }
+
+    setAssigningCourse(false);
   }
 
   const filtered = students.filter(s =>
@@ -153,7 +216,13 @@ export default function AdminStudentsPage() {
                       <td className="px-6 py-4 text-sm text-gray-500">
                         {new Date(student.createdAt).toLocaleDateString("si-LK")}
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-6 py-4 flex flex-wrap gap-2">
+                        <button
+                          onClick={() => handleOpenAssignModal(student)}
+                          className="text-purple-600 hover:text-purple-700 text-sm font-medium transition-colors"
+                        >
+                          Assign Course
+                        </button>
                         <button
                           onClick={() => handleRemoveStudent(student.id, student.name)}
                           className="text-red-500 hover:text-red-700 text-sm font-medium transition-colors"
@@ -169,6 +238,70 @@ export default function AdminStudentsPage() {
           )}
         </div>
       </div>
+
+      {showAssignModal && assignStudent && (
+        <div className="fixed inset-0 flex items-center justify-center z-50 px-4"
+          style={{ background: "rgba(15,12,41,0.85)", backdropFilter: "blur(6px)" }}>
+          <div className="relative w-full max-w-md rounded-2xl p-7 shadow-2xl"
+            style={{
+              background: "linear-gradient(135deg, #1a1040 0%, #2d1b69 100%)",
+              border: "1px solid rgba(167,139,250,0.25)",
+            }}>
+            <div className="absolute top-0 left-8 right-8 h-0.5 rounded-full"
+              style={{ background: "linear-gradient(90deg, transparent, #a78bfa, #818cf8, transparent)" }} />
+
+            <h2 className="text-lg font-bold text-white mb-1">🎓 {assignStudent.name} සඳහා පාඨමාලාව එක් කරන්න</h2>
+            <p className="text-white/40 text-xs mb-5">පිළිගත් පාඨමාලාවක් තෝරා ලබා දෙන්න</p>
+
+            {assignError && (
+              <div className="bg-red-500/20 border border-red-400/40 text-red-300 text-sm px-4 py-3 rounded-xl mb-4">
+                ⚠️ {assignError}
+              </div>
+            )}
+
+            <form onSubmit={handleAssignCourse} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-white/70 mb-1.5 uppercase tracking-wider">පාඨමාලාව</label>
+                <select
+                  value={assignCourseId}
+                  onChange={(e) => setAssignCourseId(e.target.value)}
+                  required
+                  style={{
+                    background: "rgba(255,255,255,0.07)",
+                    border: "1.5px solid rgba(167,139,250,0.3)",
+                    color: "#ffffff",
+                  }}
+                  className="w-full rounded-xl px-4 py-2.5 text-sm outline-none transition-all"
+                >
+                  <option value="" style={{ color: "#111827" }}>තෝරා ගන්න</option>
+                  {courses.map(course => (
+                    <option key={course.id} value={course.id} style={{ color: "#111827" }}>
+                      {course.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button type="button"
+                  onClick={() => { setShowAssignModal(false); setAssignStudent(null); setAssignCourseId(""); setAssignError(""); }}
+                  className="flex-1 font-semibold py-2.5 rounded-xl text-sm transition-all text-white/70 hover:text-white"
+                  style={{ border: "1.5px solid rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.05)" }}>
+                  Cancel
+                </button>
+                <button type="submit" disabled={assigningCourse}
+                  className="flex-1 font-bold py-2.5 rounded-xl text-sm text-white transition-all hover:scale-[1.02] disabled:opacity-50"
+                  style={{
+                    background: "linear-gradient(135deg, #7c3aed, #4f46e5)",
+                    boxShadow: "0 6px 24px rgba(124,58,237,0.4)",
+                  }}>
+                  {assigningCourse ? "⏳ Adding..." : "✅ Assign"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {showAddModal && (
         <div className="fixed inset-0 flex items-center justify-center z-50 px-4"

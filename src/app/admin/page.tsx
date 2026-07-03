@@ -6,7 +6,7 @@ export default async function AdminPage() {
   const session = await auth();
 
   if (!session) redirect("/login");
-  if (session.user.role !== "ADMIN") redirect("/dashboard");
+  if (session.user?.role !== "ADMIN") redirect("/dashboard");
 
   return (
     <div className="min-h-screen bg-gray-50">
