@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 
 export default async function AdminPage() {
   const session = await auth();
@@ -16,9 +17,9 @@ export default async function AdminPage() {
         <div className="flex items-center gap-4">
           <span className="bg-purple-100 text-purple-600 text-xs font-semibold px-3 py-1 rounded-full">Admin</span>
           <span className="text-sm text-gray-600">{session.user.name}</span>
-          <a href="/api/auth/signout" className="bg-red-500 hover:bg-red-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
+          <Link href="/signout" className="bg-red-500 hover:bg-red-600 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
             Sign Out
-          </a>
+          </Link>
         </div>
       </nav>
 
