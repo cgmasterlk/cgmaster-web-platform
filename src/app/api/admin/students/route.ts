@@ -24,7 +24,7 @@ export async function GET() {
       createdAt: true,
       enrollments: {
         select: {
-          course: { select: { title: true } }
+          course: { select: { id: true, title: true } }
         }
       }
     },

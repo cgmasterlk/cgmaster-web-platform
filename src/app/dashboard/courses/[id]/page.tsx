@@ -31,7 +31,13 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
                       submissions: { where: { userId: session.user.id } },
                     },
                   },
-                  quizzes: true,
+                  quizzes: {
+                    include: {
+                      submissions: {
+                        where: { userId: session.user.id },
+                      },
+                    },
+                  },
                   recordings: true,
                 },
               },
@@ -72,18 +78,23 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
 
       {/* Navbar */}
       <nav className="bg-white border-b border-gray-100 px-6 py-3 flex items-center justify-between sticky top-0 z-50 shadow-sm">
-        <Link href="/dashboard" className="flex items-center gap-2 text-purple-600 hover:text-purple-700 text-sm font-medium transition-colors">
-          ← Dashboard
+        <Link href="/dashboard" className="flex items-center gap-2 text-purple-600 hover:text-purple-700 text-sm font-medium transition-colors group">
+          <div className="w-8 h-8 bg-purple-50 group-hover:bg-purple-100 rounded-xl flex items-center justify-center transition-colors">
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </div>
+          Dashboard
         </Link>
         <Link href="/profile" className="flex items-center gap-2 text-sm text-gray-600 hover:text-purple-600 transition-colors font-medium">
           {student?.profilePicture ? (
             <img src={student.profilePicture} alt="Profile" className="w-8 h-8 rounded-full object-cover ring-2 ring-purple-200" />
           ) : (
             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center text-white font-bold text-xs ring-2 ring-purple-200">
-              {session.user.name?.charAt(0).toUpperCase()}
+              {student?.name?.charAt(0).toUpperCase() || session.user.name?.charAt(0).toUpperCase()}
             </div>
           )}
-          <span>{session.user.name}</span>
+          <span>{student?.name || session.user.name}</span>
         </Link>
       </nav>
 

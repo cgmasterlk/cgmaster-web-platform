@@ -9,7 +9,7 @@ type Student = {
   email: string;
   phone?: string;
   createdAt: string;
-  enrollments: { course: { title: string } }[];
+  enrollments: { course: { id: string; title: string } }[];
 };
 
 export default function AdminStudentsPage() {
@@ -26,6 +26,12 @@ export default function AdminStudentsPage() {
   const [assignCourseId, setAssignCourseId] = useState("");
   const [assigningCourse, setAssigningCourse] = useState(false);
   const [assignError, setAssignError] = useState("");
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [showStudentDetailsModal, setShowStudentDetailsModal] = useState(false);
+  const [studentCourseId, setStudentCourseId] = useState("");
+  const [studentAssigningCourse, setStudentAssigningCourse] = useState(false);
+  const [studentAssignError, setStudentAssignError] = useState("");
+  const [removingCourseId, setRemovingCourseId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchStudents();
@@ -35,19 +41,20 @@ export default function AdminStudentsPage() {
     setLoading(true);
     const res = await fetch("/api/admin/students");
     if (res.status === 401) {
-      // Not authenticated - redirect to login
       window.location.replace("/login");
-      return;
+      return [] as Student[];
     }
     const data = await res.json().catch(() => null);
     if (Array.isArray(data)) {
-      setStudents(data);
-    } else {
-      // Unexpected response, clear list and log for debugging
-      console.error("Unexpected /api/admin/students response:", data);
-      setStudents([]);
+      setStudents(data as Student[]);
+      setLoading(false);
+      return data as Student[];
     }
+
+    console.error("Unexpected /api/admin/students response:", data);
+    setStudents([]);
     setLoading(false);
+    return [] as Student[];
   }
 
   async function fetchCourses() {
@@ -120,6 +127,76 @@ export default function AdminStudentsPage() {
     }
 
     setAssigningCourse(false);
+  }
+
+  async function handleOpenStudentDetails(student: Student) {
+    setSelectedStudent(student);
+    setShowStudentDetailsModal(true);
+    setStudentCourseId("");
+    setStudentAssignError("");
+    if (!courses.length) {
+      await fetchCourses();
+    }
+  }
+
+  async function handleAssignCourseToStudent(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedStudent || !studentCourseId) return;
+
+    setStudentAssigningCourse(true);
+    setStudentAssignError("");
+
+    const res = await fetch(`/api/admin/students/${selectedStudent.id}/courses`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ courseId: studentCourseId }),
+    });
+
+    if (res.ok) {
+      const assignedCourse = courses.find((course) => course.id === studentCourseId);
+      const newEnrollment = assignedCourse
+        ? { course: { id: assignedCourse.id, title: assignedCourse.title } }
+        : { course: { id: studentCourseId, title: "Assigned Course" } };
+
+      setStudents((prev) =>
+        prev.map((student) =>
+          student.id === selectedStudent.id
+            ? { ...student, enrollments: [...student.enrollments, newEnrollment] }
+            : student
+        )
+      );
+      setSelectedStudent((prev) =>
+        prev ? { ...prev, enrollments: [...prev.enrollments, newEnrollment] } : prev
+      );
+      setStudentCourseId("");
+    } else {
+      const data = await res.json();
+      setStudentAssignError(data.error || "Error occurred");
+    }
+
+    setStudentAssigningCourse(false);
+  }
+
+  async function handleRemoveAssignedCourse(courseId: string) {
+    if (!selectedStudent) return;
+
+    setRemovingCourseId(courseId);
+    const res = await fetch(`/api/admin/students/${selectedStudent.id}/courses`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ courseId }),
+    });
+
+    if (res.ok) {
+      const refreshedStudents = await fetchStudents();
+      const refreshedStudent = refreshedStudents.find((student) => student.id === selectedStudent.id) || null;
+      setSelectedStudent(refreshedStudent);
+    } else {
+      const data = await res.json().catch(() => null);
+      setStudentAssignError(data?.error || "Failed to remove course");
+    }
+
+    setRemovingCourseId(null);
   }
 
   const filtered = students.filter(s =>
@@ -197,7 +274,11 @@ export default function AdminStudentsPage() {
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {filtered.map(student => (
-                    <tr key={student.id} className="hover:bg-gray-50 transition-colors">
+                    <tr
+                      key={student.id}
+                      className="hover:bg-gray-50 transition-colors cursor-pointer"
+                      onClick={() => handleOpenStudentDetails(student)}
+                    >
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center text-purple-600 font-semibold text-sm">
@@ -218,13 +299,19 @@ export default function AdminStudentsPage() {
                       </td>
                       <td className="px-6 py-4 flex flex-wrap gap-2">
                         <button
-                          onClick={() => handleOpenAssignModal(student)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenAssignModal(student);
+                          }}
                           className="text-purple-600 hover:text-purple-700 text-sm font-medium transition-colors"
                         >
                           Assign Course
                         </button>
                         <button
-                          onClick={() => handleRemoveStudent(student.id, student.name)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveStudent(student.id, student.name);
+                          }}
                           className="text-red-500 hover:text-red-700 text-sm font-medium transition-colors"
                         >
                           Remove
@@ -238,6 +325,117 @@ export default function AdminStudentsPage() {
           )}
         </div>
       </div>
+
+      {showStudentDetailsModal && selectedStudent && (
+        <div className="fixed inset-0 flex items-center justify-center z-50 px-4"
+          style={{ background: "rgba(15,12,41,0.85)", backdropFilter: "blur(6px)" }}>
+          <div className="relative w-full max-w-2xl rounded-2xl p-7 shadow-2xl"
+            style={{
+              background: "linear-gradient(135deg, #1a1040 0%, #2d1b69 100%)",
+              border: "1px solid rgba(167,139,250,0.25)",
+            }}>
+            <div className="absolute top-0 left-8 right-8 h-0.5 rounded-full"
+              style={{ background: "linear-gradient(90deg, transparent, #a78bfa, #818cf8, transparent)" }} />
+
+            <div className="flex items-start justify-between gap-4 mb-6">
+              <div>
+                <h2 className="text-lg font-bold text-white">👤 {selectedStudent.name}</h2>
+                <p className="text-white/50 text-sm mt-1">{selectedStudent.email}</p>
+              </div>
+              <button
+                onClick={() => {
+                  setShowStudentDetailsModal(false);
+                  setSelectedStudent(null);
+                  setStudentCourseId("");
+                  setStudentAssignError("");
+                }}
+                className="text-white/70 hover:text-white text-sm"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+              <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+                <p className="text-xs uppercase tracking-wider text-white/50">Phone</p>
+                <p className="mt-2 text-sm text-white">{selectedStudent.phone || "-"}</p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+                <p className="text-xs uppercase tracking-wider text-white/50">Registered</p>
+                <p className="mt-2 text-sm text-white">{new Date(selectedStudent.createdAt).toLocaleDateString("si-LK")}</p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 mb-6">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-white">Assigned Courses</h3>
+                <span className="text-xs text-white/50">{selectedStudent.enrollments.length} courses</span>
+              </div>
+
+              {selectedStudent.enrollments.length === 0 ? (
+                <p className="text-sm text-white/60">No courses assigned yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {selectedStudent.enrollments.map((enrollment, index) => {
+                    const courseId = enrollment.course.id || `${enrollment.course.title}-${index}`;
+                    return (
+                      <div key={courseId} className="flex items-center justify-between rounded-xl bg-white/10 px-3 py-2.5">
+                        <span className="text-sm text-white">{enrollment.course.title}</span>
+                        <button
+                          onClick={() => handleRemoveAssignedCourse(courseId)}
+                          disabled={removingCourseId === courseId}
+                          className="text-xs text-red-300 hover:text-red-200 disabled:opacity-50"
+                        >
+                          {removingCourseId === courseId ? "Removing..." : "Remove"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {studentAssignError && (
+              <div className="bg-red-500/20 border border-red-400/40 text-red-300 text-sm px-4 py-3 rounded-xl mb-4">
+                ⚠️ {studentAssignError}
+              </div>
+            )}
+
+            <form onSubmit={handleAssignCourseToStudent} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-white/70 mb-1.5 uppercase tracking-wider">Assign New Course</label>
+                <select
+                  value={studentCourseId}
+                  onChange={(e) => setStudentCourseId(e.target.value)}
+                  required
+                  style={{
+                    background: "rgba(255,255,255,0.07)",
+                    border: "1.5px solid rgba(167,139,250,0.3)",
+                    color: "#ffffff",
+                  }}
+                  className="w-full rounded-xl px-4 py-2.5 text-sm outline-none transition-all"
+                >
+                  <option value="" style={{ color: "#111827" }}>තෝරා ගන්න</option>
+                  {courses.map((course) => (
+                    <option key={course.id} value={course.id} style={{ color: "#111827" }}>
+                      {course.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button type="submit" disabled={studentAssigningCourse}
+                className="w-full font-bold py-2.5 rounded-xl text-sm text-white transition-all hover:scale-[1.02] disabled:opacity-50"
+                style={{
+                  background: "linear-gradient(135deg, #7c3aed, #4f46e5)",
+                  boxShadow: "0 6px 24px rgba(124,58,237,0.4)",
+                }}>
+                {studentAssigningCourse ? "⏳ Assigning..." : "✅ Assign Course"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {showAssignModal && assignStudent && (
         <div className="fixed inset-0 flex items-center justify-center z-50 px-4"

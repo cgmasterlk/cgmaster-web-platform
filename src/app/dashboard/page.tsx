@@ -72,10 +72,10 @@ export default async function DashboardPage() {
               <img src={student.profilePicture} alt="Profile" className="w-8 h-8 rounded-full object-cover ring-2 ring-purple-200" />
             ) : (
               <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center text-white font-bold text-xs ring-2 ring-purple-200">
-                {session.user.name?.charAt(0).toUpperCase()}
+                {student?.name?.charAt(0).toUpperCase() || session.user.name?.charAt(0).toUpperCase()}
               </div>
             )}
-            <span className="hidden sm:block">{session.user.name}</span>
+            <span className="hidden sm:block">{student?.name || session.user.name}</span>
           </Link>
           <a href="/api/auth/signout"
             className="flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-xl transition-all text-red-500 hover:bg-red-50 border border-red-100 hover:border-red-200">
@@ -105,12 +105,12 @@ export default async function DashboardPage() {
                 <img src={student.profilePicture} alt="Profile" className="w-20 h-20 rounded-2xl object-cover ring-4 ring-white/30 shadow-xl" />
               ) : (
                 <div className="w-20 h-20 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-3xl font-bold ring-4 ring-white/30 shadow-xl">
-                  {session.user.name?.charAt(0).toUpperCase()}
+                  {student?.name?.charAt(0).toUpperCase() || session.user.name?.charAt(0).toUpperCase()}
                 </div>
               )}
               <div>
                 <p className="text-blue-200 text-sm mb-1 font-medium">සාදරයෙන් පිළිගනිමු 👋</p>
-                <h1 className="text-3xl font-bold">{session.user.name}</h1>
+                <h1 className="text-3xl font-bold">{student?.name || session.user.name}</h1>
                 <p className="text-blue-200 text-sm mt-1.5 flex items-center gap-2">
                   <span className="inline-block w-2 h-2 bg-green-400 rounded-full animate-pulse" />
                   ඔබේ ඉගෙනීමේ ගමන දිගටම කරගෙන යන්න 🚀
@@ -203,7 +203,12 @@ export default async function DashboardPage() {
 
               {!student?.enrollments.length ? (
                 <div className="text-center py-16">
-                  <div className="w-20 h-20 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-4 text-4xl">📭</div>
+                  <div className="w-20 h-20 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-10 h-10 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+                      <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+                    </svg>
+                  </div>
                   <p className="font-semibold text-gray-600 mb-1">තවම courses නෑ</p>
                   <p className="text-sm text-gray-400 mb-5">ඔබ තවම කිසිම පාඨමාලාවකට ලියාපදිංචි වී නැත.</p>
                   <Link href="/#courses"
@@ -230,16 +235,26 @@ export default async function DashboardPage() {
                           {enrollment.course.thumbnail ? (
                             <img src={enrollment.course.thumbnail} alt={enrollment.course.title} className="w-16 h-16 object-cover rounded-xl" />
                           ) : (
-                            <div className="w-16 h-16 rounded-xl flex items-center justify-center text-2xl flex-shrink-0"
+                            <div className="w-16 h-16 rounded-xl flex items-center justify-center flex-shrink-0"
                               style={{ background: "linear-gradient(135deg, #7c3aed, #4f46e5)" }}>
-                              💻
+                              <svg xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                                <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                                <line x1="8" y1="21" x2="16" y2="21" />
+                                <line x1="12" y1="17" x2="12" y2="21" />
+                              </svg>
                             </div>
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
                           <h3 className="font-bold text-gray-900 mb-0.5 truncate">{enrollment.course.title}</h3>
-                          <p className="text-xs text-gray-400 mb-2">
-                            📅 {new Date(enrollment.enrolledAt).toLocaleDateString("si-LK")}
+                          <p className="text-xs text-gray-400 mb-2 flex items-center gap-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                              <line x1="16" y1="2" x2="16" y2="6" />
+                              <line x1="8" y1="2" x2="8" y2="6" />
+                              <line x1="3" y1="10" x2="21" y2="10" />
+                            </svg>
+                            {new Date(enrollment.enrolledAt).toLocaleDateString("si-LK")}
                           </p>
                           <div className="flex items-center gap-3">
                             <div className="flex-1 bg-gray-200 rounded-full h-1.5">
@@ -293,29 +308,8 @@ export default async function DashboardPage() {
                 )}
               </div>
             </div>
-
-            {/* <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-              <h2 className="text-sm font-bold text-gray-900 mb-3">Quick Links</h2>
-              <div className="space-y-2">
-                {[
-                  { href: "/profile", icon: "👤", label: "Profile Settings" },
-                  { href: "/dashboard", icon: "📊", label: "Dashboard" },
-                  { href: "/api/auth/signout", icon: "🚪", label: "Sign Out" },
-                ].map((link) => (
-                  <a key={link.href} href={link.href}
-                    className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-purple-50 transition-colors group">
-                    <span className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center text-sm group-hover:bg-purple-100 transition-colors">
-                      {link.icon}
-                    </span>
-                    <span className="text-sm text-gray-600 group-hover:text-purple-600 transition-colors font-medium">{link.label}</span>
-                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-gray-300 ml-auto group-hover:text-purple-400 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="9 18 15 12 9 6" />
-                    </svg>
-                  </a>
-                ))}
-              </div>
-            </div> */}
           </div>
+
         </div>
       </div>
     </div>
