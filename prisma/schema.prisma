@@ -114,7 +114,8 @@ model Quiz {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  day Day @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  day         Day          @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  submissions Submission[]
 
   @@map("quizzes")
 }
@@ -134,14 +135,17 @@ model Recording {
 
 model Submission {
   id           String   @id @default(cuid())
-  assignmentId String
+  assignmentId String?
+  quizId       String?
   userId       String
   fileUrl      String
   submittedAt  DateTime @default(now())
 
-  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
-  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignment Assignment? @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  quiz       Quiz?       @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([assignmentId, userId])
+  @@unique([quizId, userId])
   @@map("submissions")
 }

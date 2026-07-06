@@ -134,10 +134,10 @@ export default async function NotificationsPage() {
             <img src={student.profilePicture} alt="Profile" className="w-8 h-8 rounded-full object-cover ring-2 ring-purple-200" />
           ) : (
             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center text-white font-bold text-xs ring-2 ring-purple-200">
-              {session.user.name?.charAt(0).toUpperCase()}
+              {student?.name?.charAt(0).toUpperCase() || session.user.name?.charAt(0).toUpperCase()}
             </div>
           )}
-          <span>{session.user.name}</span>
+          <span>{student?.name || session.user.name}</span>
         </Link>
       </nav>
 
