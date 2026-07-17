@@ -15,19 +15,36 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No file provided" }, { status: 400 });
   }
 
-  // Convert file to buffer
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
 
-  // Upload to Cloudinary
   const uploadResult: any = await new Promise((resolve, reject) => {
     cloudinary.uploader
-      .upload_stream({ resource_type: "auto", folder: "cgmaster" }, (error, result) => {
-        if (error) reject(error);
-        else resolve(result);
-      })
+      .upload_stream(
+        {
+          resource_type: "auto",
+          folder: "cgmaster",
+          // PDF සහ raw files properly handle කරන්න
+          access_mode: "public",
+        },
+        (error, result) => {
+          if (error) reject(error);
+          else resolve(result);
+        }
+      )
       .end(buffer);
   });
 
-  return NextResponse.json({ url: uploadResult.secure_url });
+  // Resource type අනුව correct URL return කරනවා
+  let fileUrl = uploadResult.secure_url;
+
+  // PDF/raw files image URL ට replace වෙනවා - fix කරනවා
+  if (uploadResult.resource_type === "raw") {
+    fileUrl = fileUrl.replace("/image/upload/", "/raw/upload/");
+  }
+
+  return NextResponse.json({
+    url: fileUrl,
+    resource_type: uploadResult.resource_type,
+  });
 }

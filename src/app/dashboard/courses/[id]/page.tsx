@@ -28,14 +28,23 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
                 include: {
                   assignments: {
                     include: {
-                      submissions: { where: { userId: session.user.id } },
+                      submissions: {
+                        where: { userId: session.user.id },
+                        include: {
+                          grade: {
+                            select: {
+                              grade: true,
+                              feedback: true,
+                              gradedAt: true,
+                            },
+                          },
+                        },
+                      },
                     },
                   },
                   quizzes: {
                     include: {
-                      submissions: {
-                        where: { userId: session.user.id },
-                      },
+                      submissions: { where: { userId: session.user.id } },
                     },
                   },
                   recordings: true,
@@ -57,7 +66,6 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
   const weeks = enrollment.course.weeks;
   const totalWeeks = weeks.length;
 
-  // Progress - day assignments complete වුණාම week complete
   const completedWeeks = weeks.filter((week) =>
     week.days.every((day) =>
       day.assignments.length === 0 || day.assignments.every((a) => a.submissions.length > 0)
@@ -72,106 +80,205 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
     acc + w.days.reduce((a, d) => a + d.recordings.length, 0), 0);
   const totalQuizzes = weeks.reduce((acc, w) =>
     acc + w.days.reduce((a, d) => a + d.quizzes.length, 0), 0);
+  const submittedAssignments = weeks.reduce((acc, w) =>
+    acc + w.days.reduce((a, d) =>
+      a + d.assignments.filter((a2) => a2.submissions.length > 0).length, 0), 0);
+
+  const progressColor =
+    progressPercent === 100 ? "from-emerald-500 to-green-400"
+      : progressPercent >= 60 ? "from-violet-600 to-indigo-500"
+        : progressPercent >= 30 ? "from-blue-500 to-violet-500"
+          : "from-violet-400 to-purple-500";
 
   return (
-    <div className="min-h-screen" style={{ background: "#f8f7ff" }}>
+    <div className="min-h-screen" style={{ background: "linear-gradient(160deg, #f5f3ff 0%, #ede9fe 40%, #e0e7ff 100%)" }}>
 
       {/* Navbar */}
-      <nav className="bg-white border-b border-gray-100 px-6 py-3 flex items-center justify-between sticky top-0 z-50 shadow-sm">
-        <Link href="/dashboard" className="flex items-center gap-2 text-purple-600 hover:text-purple-700 text-sm font-medium transition-colors group">
-          <div className="w-8 h-8 bg-purple-50 group-hover:bg-purple-100 rounded-xl flex items-center justify-center transition-colors">
+      <nav className="bg-white/80 backdrop-blur-md border-b border-violet-100 px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-50 shadow-sm">
+        <Link href="/dashboard"
+          className="flex items-center gap-2 text-violet-600 hover:text-violet-800 text-sm font-semibold transition-colors group">
+          <div className="w-8 h-8 bg-violet-50 group-hover:bg-violet-100 rounded-xl flex items-center justify-center transition-colors">
             <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="15 18 9 12 15 6" />
             </svg>
           </div>
-          Dashboard
+          <span className="hidden sm:inline">Dashboard</span>
         </Link>
-        <Link href="/profile" className="flex items-center gap-2 text-sm text-gray-600 hover:text-purple-600 transition-colors font-medium">
+
+        <p className="text-sm font-bold text-gray-800 truncate max-w-[160px] sm:hidden">
+          {enrollment.course.title}
+        </p>
+
+        <Link href="/profile" className="flex items-center gap-2 text-sm text-gray-600 hover:text-violet-600 transition-colors font-medium">
           {student?.profilePicture ? (
-            <img src={student.profilePicture} alt="Profile" className="w-8 h-8 rounded-full object-cover ring-2 ring-purple-200" />
+            <img src={student.profilePicture} alt="Profile" className="w-8 h-8 rounded-full object-cover ring-2 ring-violet-200" />
           ) : (
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-indigo-500 flex items-center justify-center text-white font-bold text-xs ring-2 ring-purple-200">
-              {student?.name?.charAt(0).toUpperCase() || session.user.name?.charAt(0).toUpperCase()}
+            <div className="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs ring-2 ring-violet-200"
+              style={{ background: "linear-gradient(135deg, #7c3aed, #4f46e5)" }}>
+              {(student?.name || session.user.name || "?").charAt(0).toUpperCase()}
             </div>
           )}
-          <span>{student?.name || session.user.name}</span>
+          <span className="hidden sm:inline">{student?.name || session.user.name}</span>
         </Link>
       </nav>
 
-      <div className="max-w-4xl mx-auto px-6 py-10">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-5">
 
-        {/* Course Header */}
-        <div className="relative rounded-3xl p-8 text-white mb-8 overflow-hidden"
-          style={{ background: "linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%)" }}>
-          <div className="absolute top-0 right-0 w-64 h-64 rounded-full opacity-10 bg-white -translate-y-1/3 translate-x-1/3" />
-          <div className="absolute bottom-0 left-1/4 w-48 h-48 rounded-full opacity-10 bg-white translate-y-1/2" />
-          <div className="relative z-10">
-            <span className="inline-block bg-white/20 text-white text-xs font-medium px-3 py-1 rounded-full mb-3">
-              📚 පාඨමාලාව
-            </span>
-            <h1 className="text-3xl font-bold mb-2">{enrollment.course.title}</h1>
+        {/* Hero Card */}
+        <div className="relative rounded-3xl overflow-hidden shadow-xl" style={{ background: "linear-gradient(135deg, #6d28d9 0%, #4f46e5 55%, #3b82f6 100%)" }}>
+
+          {/* SVG grid pattern overlay */}
+          <div className="absolute inset-0 opacity-10"
+            style={{
+              backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
+            }}
+          />
+
+          {/* Glowing orbs */}
+          <div className="absolute -top-20 -right-20 w-72 h-72 rounded-full opacity-20 blur-3xl bg-blue-400" />
+          <div className="absolute -bottom-16 left-1/4 w-56 h-56 rounded-full opacity-15 blur-3xl bg-purple-300" />
+
+          {/* Course thumbnail faint overlay */}
+          {enrollment.course.thumbnail && (
+            <div className="absolute inset-0">
+              <img src={enrollment.course.thumbnail} alt="" className="w-full h-full object-cover opacity-[0.07]" />
+            </div>
+          )}
+
+          <div className="relative z-10 p-6 sm:p-8">
+            {/* Badges */}
+            <div className="flex items-center gap-2 mb-4">
+              <span className="flex items-center gap-1.5 bg-white/15 backdrop-blur-sm text-white/90 text-xs font-semibold px-3 py-1.5 rounded-full border border-white/20">
+                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                  <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                </svg>
+                Course
+              </span>
+              {progressPercent === 100 && (
+                <span className="flex items-center gap-1.5 bg-emerald-400/20 text-emerald-300 text-xs font-semibold px-3 py-1.5 rounded-full border border-emerald-400/30">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  Completed
+                </span>
+              )}
+              {progressPercent > 0 && progressPercent < 100 && (
+                <span className="flex items-center gap-1.5 bg-blue-400/20 text-blue-200 text-xs font-semibold px-3 py-1.5 rounded-full border border-blue-400/30">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+                  </svg>
+                  In Progress — {progressPercent}%
+                </span>
+              )}
+            </div>
+
+            {/* Title */}
+            <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2 leading-tight">
+              {enrollment.course.title}
+            </h1>
             {enrollment.course.description && (
-              <p className="text-purple-200 text-sm">{enrollment.course.description}</p>
+              <p className="text-white/55 text-sm mb-6 leading-relaxed max-w-lg">
+                {enrollment.course.description}
+              </p>
             )}
-            <div className="flex items-center gap-6 mt-6">
-              <div className="flex items-center gap-2 text-sm text-purple-200">
-                <span>📅</span>
-                <span>{totalWeeks} සති</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-purple-200">
-                <span>📝</span>
-                <span>{totalAssignments} Assignments</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-purple-200">
-                <span>🎥</span>
-                <span>{totalRecordings} Recordings</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-purple-200">
-                <span>🧪</span>
-                <span>{totalQuizzes} Quizzes</span>
-              </div>
+
+            {/* Stats pills */}
+            <div className="flex flex-wrap gap-2 mt-2">
+              {[
+                {
+                  icon: <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>,
+                  label: `${totalWeeks} Weeks`,
+                },
+                {
+                  icon: <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>,
+                  label: `${totalAssignments} Assignments`,
+                },
+                {
+                  icon: <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><polygon points="10 8 16 12 10 16 10 8" /></svg>,
+                  label: `${totalRecordings} Recordings`,
+                },
+                {
+                  icon: <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>,
+                  label: `${totalQuizzes} Quizzes`,
+                },
+              ].map((stat, i) => (
+                <div key={i} className="flex items-center gap-1.5 bg-white/10 backdrop-blur-sm text-white/80 text-xs font-medium px-3 py-1.5 rounded-xl border border-white/10">
+                  {stat.icon}
+                  {stat.label}
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Progress */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-8">
-          <div className="flex items-center justify-between mb-4">
+        {/* Progress Card */}
+        <div className="bg-white/80 backdrop-blur-sm rounded-2xl border border-violet-100 shadow-sm p-5 sm:p-6">
+          <div className="flex items-start justify-between mb-5">
             <div>
-              <h2 className="text-lg font-bold text-gray-900">ප්‍රගතිය</h2>
-              <p className="text-sm text-gray-400 mt-0.5">{completedWeeks} / {totalWeeks} සති සම්පූර්ණ කළා</p>
+              <h2 className="text-base font-bold text-gray-900">Your Progress</h2>
+              <p className="text-xs text-gray-400 mt-0.5">
+                {completedWeeks} / {totalWeeks} weeks complete · {submittedAssignments} / {totalAssignments} assignments submitted
+              </p>
             </div>
             <div className="text-right">
-              <span className="text-3xl font-bold text-purple-600">{progressPercent}%</span>
-              <p className="text-xs text-gray-400">සම්පූර්ණ</p>
+              <span className={`text-3xl font-black bg-gradient-to-r ${progressColor} bg-clip-text text-transparent`}>
+                {progressPercent}%
+              </span>
+              <p className="text-xs text-gray-400 mt-0.5">
+                {progressPercent === 100 ? "All done!" : progressPercent === 0 ? "Get started" : "Keep going"}
+              </p>
             </div>
           </div>
-          <div className="w-full bg-gray-100 rounded-full h-4 overflow-hidden">
+
+          {/* Progress bar */}
+          <div className="relative w-full bg-gray-100 rounded-full h-3 overflow-hidden mb-5">
             <div
-              className="h-4 rounded-full transition-all duration-500"
-              style={{
-                width: `${progressPercent}%`,
-                background: "linear-gradient(90deg, #7c3aed, #4f46e5)"
-              }}
+              className={`h-3 rounded-full bg-gradient-to-r ${progressColor} transition-all duration-700`}
+              style={{ width: `${progressPercent}%` }}
             />
           </div>
-          {/* Week dots */}
-          <div className="flex items-center gap-2 mt-4">
-            {weeks.map((week) => {
+
+          {/* Week indicators */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {weeks.map((week, i) => {
               const isCompleted = week.days.every((day) =>
                 day.assignments.length === 0 || day.assignments.every(a => a.submissions.length > 0)
               );
+              const isActive = !isCompleted && (i === 0 || weeks[i - 1].days.every((day) =>
+                day.assignments.length === 0 || day.assignments.every(a => a.submissions.length > 0)
+              ));
               return (
                 <div key={week.id} className="flex flex-col items-center gap-1">
-                  <div className={`w-3 h-3 rounded-full ${isCompleted ? "bg-purple-600" : "bg-gray-200"}`} />
-                  <span className="text-xs text-gray-400">{week.weekNumber}</span>
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold transition-all ${isCompleted ? "text-white shadow-sm"
+                    : isActive ? "border-2 border-violet-400 text-violet-600 bg-violet-50"
+                      : "bg-gray-100 text-gray-400"
+                    }`}
+                    style={isCompleted ? { background: "linear-gradient(135deg, #7c3aed, #4f46e5)" } : {}}>
+                    {isCompleted ? (
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    ) : week.weekNumber}
+                  </div>
+                  <span className="text-xs text-gray-400">W{week.weekNumber}</span>
                 </div>
               );
             })}
+
+            {/* Summary pill */}
+            <div className="ml-auto flex items-center gap-1.5 text-xs text-violet-600 bg-violet-50 border border-violet-100 px-3 py-1.5 rounded-xl font-medium">
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+              </svg>
+              {completedWeeks === totalWeeks
+                ? "All complete"
+                : `${totalWeeks - completedWeeks} week${totalWeeks - completedWeeks > 1 ? "s" : ""} remaining`}
+            </div>
           </div>
         </div>
 
-        {/* Weeks + Days */}
+        {/* Course Content */}
         <CourseWeeks weeks={weeks} userId={session.user.id} />
 
       </div>
