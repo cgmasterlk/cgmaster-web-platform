@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toastSuccess, toastError } from "@/lib/toast";
 
 interface Props {
   user: {
@@ -19,35 +20,33 @@ export default function ProfileForm({ user }: Props) {
   const [name, setName] = useState(user.name);
   const [bio, setBio] = useState(user.bio);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+ 
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [pwMessage, setPwMessage] = useState("");
+  
   const [pwSaving, setPwSaving] = useState(false);
 
   async function handleSaveProfile() {
     setSaving(true);
-    setMessage("");
     const res = await fetch("/api/student/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, phone: user.phone, bio, profilePicture: user.profilePicture }),
     });
     if (res.ok) {
-      setMessage("✅ Profile එක save කරා!");
+      toastSuccess("Profile updated!");
       router.refresh();
     } else {
-      setMessage("❌ Error! Try again.");
+      toastError("Error! Try again.");
     }
     setSaving(false);
   }
 
   async function handleChangePassword() {
-    setPwMessage("");
-    if (newPassword !== confirmPassword) { setPwMessage("❌ New passwords don't match!"); return; }
-    if (newPassword.length < 6) { setPwMessage("❌ Password must be at least 6 characters!"); return; }
+    if (newPassword !== confirmPassword) { toastError("New passwords don't match!"); return; }
+    if (newPassword.length < 6) { toastError("Password must be at least 6 characters!"); return; }
 
     setPwSaving(true);
     const res = await fetch("/api/student/password", {
@@ -57,10 +56,10 @@ export default function ProfileForm({ user }: Props) {
     });
     const data = await res.json();
     if (res.ok) {
-      setPwMessage("✅ Password changed!");
+      toastSuccess("Password changed!");
       setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
     } else {
-      setPwMessage(`❌ ${data.error}`);
+      toastError(data.error);
     }
     setPwSaving(false);
   }
@@ -164,12 +163,6 @@ export default function ProfileForm({ user }: Props) {
 
         </div>
 
-        {message && (
-          <div className={`mt-4 p-3 rounded-xl text-sm ${message.includes("✅") ? "bg-green-50 text-green-700 border border-green-200" : "bg-red-50 text-red-700 border border-red-200"}`}>
-            {message}
-          </div>
-        )}
-
         <button onClick={handleSaveProfile} disabled={saving}
           className="mt-5 flex items-center gap-2 text-white text-sm font-semibold px-6 py-2.5 rounded-xl transition-all shadow-md hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
           style={{ background: "linear-gradient(135deg, #7c3aed, #4f46e5)" }}>
@@ -252,12 +245,6 @@ export default function ProfileForm({ user }: Props) {
           </div>
 
         </div>
-
-        {pwMessage && (
-          <div className={`mt-4 p-3 rounded-xl text-sm ${pwMessage.includes("✅") ? "bg-green-50 text-green-700 border border-green-200" : "bg-red-50 text-red-700 border border-red-200"}`}>
-            {pwMessage}
-          </div>
-        )}
 
         <button onClick={handleChangePassword} disabled={pwSaving}
           className="mt-5 flex items-center gap-2 bg-gradient-to-r from-red-400 to-pink-400 hover:from-red-500 hover:to-pink-500 text-white text-sm font-semibold px-6 py-2.5 rounded-xl transition-all shadow-md hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed">

@@ -26,6 +26,7 @@ async function main() {
   console.log(`   Email: ${admin.email}`);
   console.log(`   Password: ${adminPassword}`);
 
+  
   // ✅ Student
   const studentPassword = "Student123!";
   const hashedStudent = await bcrypt.hash(studentPassword, 10);
@@ -56,6 +57,39 @@ async function main() {
     },
   });
   console.log("✅ Course:", course.title);
+
+  // ✅ Instructor
+  const instructorPassword = "Instructor123!";
+  const hashedInstructor = await bcrypt.hash(instructorPassword, 10);
+  const instructor = await prisma.user.upsert({
+    where: { email: "instructor@cgmaster.lk" },
+    update: {},
+    create: {
+      name: "Instructor",
+      email: "instructor@cgmaster.lk",
+      password: hashedInstructor,
+      role: "INSTRUCTOR",
+      phone: "0712345678",
+      bio: "CGMaster Lead Instructor",
+    },
+  });
+  console.log("✅ Instructor:", instructor.email);
+
+  // ✅ Assign instructor to course
+  await prisma.courseInstructor.upsert({
+    where: {
+      courseId_instructorId: {
+        courseId: course.id,
+        instructorId: instructor.id,
+      },
+    },
+    update: {},
+    create: {
+      courseId: course.id,
+      instructorId: instructor.id,
+    },
+  });
+  console.log("✅ Instructor assigned to course");
 
   // ✅ Enrollment
   await prisma.enrollment.upsert({
@@ -210,7 +244,7 @@ async function main() {
       },
     ],
   });
-  console.log("✅ Recordings created");
+  console.log("Recordings created");
 
   console.log("\n🎉 සියල්ල හරියටම seed වුණා!");
   console.log("\n📋 Login Details:");
@@ -218,6 +252,8 @@ async function main() {
   console.log("🔑 Student Password: Student123!");
   console.log("👤 Admin Email: admin@cgmaster.lk");
   console.log("🔑 Admin Password: ChangeMe123!");
+  console.log("👤 Instructor Email: instructor@cgmaster.lk");
+  console.log("🔑 Instructor Password: Instructor123!");
 }
 
 main()

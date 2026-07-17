@@ -8,41 +8,65 @@ datasource db {
 
 enum Role {
   ADMIN
+  INSTRUCTOR
   STUDENT
 }
 
 model User {
-  id             String   @id @default(cuid())
-  name           String
-  email          String   @unique
-  password       String
-  phone          String?
-  role           Role     @default(STUDENT)
-  profilePicture String?
-  bio            String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id               String             @id @default(cuid())
+  name             String
+  email            String             @unique
+  password         String
+  phone            String?
+  role             Role               @default(STUDENT)
+  profilePicture   String?
+  bio              String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 
-  enrollments Enrollment[]
-  submissions Submission[]
+  enrollments       Enrollment[]
+  submissions       Submission[]
+  paymentReceipts   PaymentReceipt[]
+  instructorGrades  Grade[]            @relation("InstructorGrades")
+  instructorCourses CourseInstructor[] @relation("InstructorCourses")
 
   @@map("users")
 }
 
 model Course {
-  id          String   @id @default(cuid())
-  title       String
-  description String?
-  thumbnail   String?
-  price       Float    @default(0)
-  status      String   @default("coming_soon")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id              String   @id @default(cuid())
+  title           String
+  description     String?
+  thumbnail       String?
+  price           Float    @default(0)
+  status          String   @default("coming_soon")
+  previewVideoUrl String?
+  level           String?  @default("Beginner")
+  classType       String?  @default("Zoom")
+  hasCertificate  Boolean  @default(true)
+  faqs            Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  weeks       Week[]
-  enrollments Enrollment[]
+  weeks           Week[]
+  enrollments     Enrollment[]
+  paymentReceipts PaymentReceipt[]
+  instructors     CourseInstructor[]
 
   @@map("courses")
+}
+
+model CourseInstructor {
+  id           String   @id @default(cuid())
+  courseId     String
+  instructorId String
+  assignedAt   DateTime @default(now())
+
+  course     Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  instructor User   @relation("InstructorCourses", fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, instructorId])
+  @@map("course_instructors")
 }
 
 model Enrollment {
@@ -144,8 +168,51 @@ model Submission {
   assignment Assignment? @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   quiz       Quiz?       @relation(fields: [quizId], references: [id], onDelete: Cascade)
   user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grade      Grade?
 
   @@unique([assignmentId, userId])
   @@unique([quizId, userId])
   @@map("submissions")
+}
+
+model Grade {
+  id           String   @id @default(cuid())
+  submissionId String   @unique
+  instructorId String
+  grade        Float
+  feedback     String?
+  gradedAt     DateTime @default(now())
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  instructor User       @relation("InstructorGrades", fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@map("grades")
+}
+
+model BankDetails {
+  id             String   @id @default(cuid())
+  bankName       String
+  accountName    String
+  accountNumber  String
+  branch         String?
+  whatsappNumber String
+  instructions   String?
+  updatedAt      DateTime @updatedAt
+
+  @@map("bank_details")
+}
+
+model PaymentReceipt {
+  id            String   @id @default(cuid())
+  userId        String
+  courseId      String
+  fileUrl       String
+  paymentMethod String
+  status        String   @default("pending")
+  submittedAt   DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@map("payment_receipts")
 }
